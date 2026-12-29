@@ -18,6 +18,7 @@ from .base import (
 from .botasaurus import BotasaurusEngine
 from .camoufox import CamoufoxEngine
 from .chromium import ChromiumEngine, PatchrightEngine
+from .clearcote import ClearcoteEngine
 from .cloak import CloakEngine
 from .curlcffi import CurlCffiEngine
 from .http import BROWSER_HEADERS, HttpEngine, looks_undecoded, supported_encodings
@@ -31,7 +32,7 @@ REGISTRY = {
     for engine in (HttpEngine, ChromiumEngine, CamoufoxEngine, PatchrightEngine,
                    ObscuraEngine, CloakEngine, CurlCffiEngine,
                    SeleniumBaseEngine, ZendriverEngine, RebrowserEngine,
-                   BotasaurusEngine)
+                   BotasaurusEngine, ClearcoteEngine)
 }
 
 __all__ = [

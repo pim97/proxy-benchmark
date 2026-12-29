@@ -46,6 +46,7 @@ INSTALLS = {
     "patchright": "`patchright install chromium`",
     "rebrowser": "`rebrowser_playwright install chromium`",
     "cloak": "`cloakbrowser.ensure_binary()`",
+    "clearcote": "`clearcote.ensure_binary()`",
     "camoufox": "`camoufox fetch`",
     "obscura": "a built Obscura binary",
     "zendriver": "the host's installed Chrome",

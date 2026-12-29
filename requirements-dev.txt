@@ -131,6 +131,11 @@ patchright==1.62.2
 # binary from before the instruction was written; the clone is what ran it.
 cloakbrowser
 
+# A patched Chromium whose open build hands back a Playwright context, so it
+# also reuses the session class. A third engine that can align geo and humanize
+# input itself. The binary is fetched by `clearcote.ensure_binary()`.
+clearcote
+
 # Chrome over raw CDP, no WebDriver and no Playwright. It is the second raw-CDP
 # engine in the matrix and the first one whose status column works, so it is
 # what makes "driven over raw CDP" readable as its own variable rather than

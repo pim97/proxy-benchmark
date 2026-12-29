@@ -243,7 +243,7 @@ Two properties do most of the work:
 
 <!-- ENGINES:BEGIN -->
 
-11 frameworks, one registry line each. Anything missing from the machine reports itself unavailable and names the install command, and the rest of the matrix still runs - `--dry-run` prints that list.
+12 frameworks, one registry line each. Anything missing from the machine reports itself unavailable and names the install command, and the rest of the matrix still runs - `--dry-run` prints that list.
 
 | `--engines` | what it is | needs |
 |---|---|---|
@@ -258,6 +258,7 @@ Two properties do most of the work:
 | `zendriver` | Zendriver: Chrome over raw CDP, with no WebDriver and no Playwright | the host's installed Chrome |
 | `rebrowser` | Rebrowser: Playwright with the `Runtime.enable` leak patched out | `rebrowser_playwright install chromium` |
 | `botasaurus` | Botasaurus: the host's Chrome over raw CDP, driven by a scraping framework | the host's installed Chrome |
+| `clearcote` | Clearcote: a patched Chromium that hands back a Playwright context | `clearcote.ensure_binary()` |
 
 Any of them takes a `:direct` suffix, which runs that engine around the gateway inside the same matrix, so the proxy and the no-proxy arm are measured in one window rather than an hour apart.
 
@@ -570,11 +571,12 @@ install, because the committed query lists and `data/` are part of the instrumen
     python -m patchright install chromium
     python -m rebrowser_playwright install chromium
     python -c "import cloakbrowser; cloakbrowser.ensure_binary()"
+    python -c "import clearcote; clearcote.ensure_binary()"
     camoufox fetch
     copy .env.example .env               # macOS, Linux: cp .env.example .env
 
-Playwright, Patchright, rebrowser and cloakbrowser pin four different Chromium
-builds and **no two share a download**, so a fresh machine fetches four browsers -
+Playwright, Patchright, rebrowser, cloakbrowser and clearcote pin five Chromium
+builds and **no two share a download**, so a fresh machine fetches five browsers -
 the build is what several findings here are about. `zendriver`, `seleniumbase` and
 `botasaurus` download nothing and drive the host's installed Chrome, so a machine
 without Chrome loses three engines and the rest carry a build nobody pins.

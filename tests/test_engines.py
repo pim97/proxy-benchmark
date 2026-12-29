@@ -34,7 +34,7 @@ class TestRegistry:
                                         "patchright", "obscura", "cloak",
                                         "curlcffi", "seleniumbase",
                                         "zendriver", "rebrowser",
-                                        "botasaurus"}
+                                        "botasaurus", "clearcote"}
 
     def test_the_control_is_present(self):
         """Without an unmodified browser in the matrix there is no baseline, and
@@ -384,6 +384,43 @@ class TestTheBrowserCanBeHeldFixed:
         assert label_for("chromium") == "chromium"
         assert label_for("chromium", "chrome") == "chromium-chrome"
         assert label_for("chromium", None, "/opt/chrome") == "chromium-pinned"
+
+
+class TestClearcoteMeasuresTheOpenBuild:
+    """The package starts a different browser when it finds a licence key.
+
+    A key left on the machine would swap the browser under an unchanged engine
+    name, so the engine has to refuse. The package is faked: this checks the
+    refusal and needs neither the install nor the binary.
+    """
+
+    @staticmethod
+    def _fake(monkeypatch, key):
+        import sys
+        import types
+
+        module = types.ModuleType("clearcote")
+        module.resolve_license_key = lambda: key
+        monkeypatch.setitem(sys.modules, "clearcote", module)
+        engine = engines.REGISTRY["clearcote"]
+        monkeypatch.setattr(engine, "_installed",
+                            staticmethod(lambda: "/opt/clearcote/chrome"))
+        return engine
+
+    def test_a_licence_key_makes_it_unavailable(self, monkeypatch):
+        engine = self._fake(monkeypatch, "some-key")
+        message = engine.check()
+        assert "licence key" in message
+        assert "some-key" not in message, "the key must not reach a log"
+
+    def test_without_a_key_it_runs(self, monkeypatch):
+        assert self._fake(monkeypatch, None).check() is None
+
+    def test_alignment_is_always_passed(self):
+        """The package aligns unless told not to, so an omitted argument would
+        align every row while the row said otherwise."""
+        source = inspect.getsource(engines.REGISTRY["clearcote"].open)
+        assert "geoip=bool(geoip)" in source
 
 
 class TestRawCdpCannotOutwaitTheRun:
