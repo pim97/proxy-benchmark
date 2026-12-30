@@ -467,7 +467,8 @@ class TestClearcoteMeasuresTheOpenBuild:
         assert self._launched_with(monkeypatch, geoip=True)[1] == ["geo", "launch"]
         assert self._launched_with(monkeypatch)[1] == ["launch"]
 
-    def test_the_location_lookup_uses_the_session_proxy(self, monkeypatch):
+    def test_the_location_lookup_uses_the_session_proxy(
+            self, monkeypatch, capsys):
         """And a lookup that failed is tried again by the next session."""
         import sys
         import types
@@ -488,6 +489,7 @@ class TestClearcoteMeasuresTheOpenBuild:
         for _ in range(3):
             engine._prepare_geo(proxy_cfg)
         assert asked == [proxy_cfg, proxy_cfg]
+        assert capsys.readouterr().err.count("location database") == 2
 
 
 class TestRawCdpCannotOutwaitTheRun:

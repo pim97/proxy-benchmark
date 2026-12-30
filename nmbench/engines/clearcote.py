@@ -34,6 +34,7 @@ The package's own limits, which matter to a probe and not to `fetch` or
 events are not delivered.
 """
 import os
+import sys
 from contextlib import contextmanager
 
 from .. import providers, proxy
@@ -95,6 +96,8 @@ class ClearcoteEngine:
         if cls._geo_prepared:
             return
         from clearcote.geoip import resolve_geo
+        print("clearcote: preparing the location database (about 52 MB on the "
+              f"first run, up to {GEO_DATABASE_WAIT_S} s)", file=sys.stderr)
         cls._geo_prepared = bool(resolve_geo(
             proxy_cfg, quiet=True, timeout=GEO_DATABASE_WAIT_S))
 
