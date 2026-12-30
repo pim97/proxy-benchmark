@@ -11,15 +11,19 @@ The package decides which browser to start from the key: without one it starts
 the open build it pins, with one it downloads and starts a different, licensed
 build. The key can come from `CLEARCOTE_LICENSE_KEY` or `~/.clearcote/license.key`,
 so a key left on a machine for another purpose would change the browser under
-the same engine name. `check` reports it instead of running.
+the same engine name. `check` reports it instead of running, and also reports
+the offline key in `CLEARCOTE_OFFLINE_KEY`. `open` then launches the exact file
+`check` approved with `license_fallback=False`, so no variable on the machine
+can select another build in between.
 
 **`geoip` is always passed.** The package turns alignment on by default, looking
 up the exit address and setting the timezone and language from it. Left unset,
 every row would be aligned while saying it was not. It is False unless the
 runner asks, and when asked it is True rather than unset, because True raises if
 the lookup fails and unset only warns and launches unaligned. The lookup needs a
-location database of about 52 MB, which the first launch starts downloading in
-the background. Aligned sessions raise until it is there.
+location database of about 52 MB. The first aligned session of a process waits
+for it before launching, because the package's own 20 s budget can end before a
+first download does.
 
 **The headless browser does not announce itself**, so headless and headful rows
 send the same `Chrome/...` token. A server without a GPU still renders WebGL in
@@ -36,6 +40,9 @@ from .. import providers, proxy
 from .base import EngineUnavailable
 from .base import humanize_mode as _humanize_mode
 from .chromium import ChromiumSession, _package_version
+
+# How long the first aligned session waits for the location database.
+GEO_DATABASE_WAIT_S = 180
 
 
 class ClearcoteEngine:
@@ -59,6 +66,7 @@ class ClearcoteEngine:
     # The patched binary is the engine. On a stock Chrome only the launcher
     # would be left, under the same name.
     supports_chrome_binary = False
+    _geo_prepared = False
 
     @staticmethod
     def _installed() -> str:
@@ -74,6 +82,20 @@ class ClearcoteEngine:
         return None
 
     @classmethod
+    def _prepare_geo(cls) -> None:
+        """Fetch the location database, once per process and on a longer budget.
+
+        A lookup that fails is left to `launch`, which raises for that session
+        only. It is not EngineUnavailable, which would drop the engine for the
+        whole run over one slow download.
+        """
+        if cls._geo_prepared:
+            return
+        cls._geo_prepared = True
+        from clearcote.geoip import resolve_geo
+        resolve_geo(quiet=True, timeout=GEO_DATABASE_WAIT_S)
+
+    @classmethod
     def check(cls) -> str:
         try:
             import clearcote
@@ -81,6 +103,10 @@ class ClearcoteEngine:
             return ("clearcote is not installed, so this engine cannot run: "
                     "pip install clearcote")
         try:
+            if os.environ.get("CLEARCOTE_OFFLINE_KEY"):
+                return ("a Clearcote offline key is set on this machine, and "
+                        "it belongs to the licensed build. Unset "
+                        "CLEARCOTE_OFFLINE_KEY for the run")
             if clearcote.resolve_license_key():
                 return ("a Clearcote licence key is set on this machine, so "
                         "launch() would start the licensed build and the rows "
@@ -127,7 +153,11 @@ class ClearcoteEngine:
         # Under "trueman" the package's own cursor stays off, or two models
         # would drive one path.
         humanize = _humanize_mode(humanize)
+        if geoip:
+            self._prepare_geo()
         context = clearcote.launch(headless=headless, proxy=proxy_cfg,
+                                   executable_path=self._installed(),
+                                   license_fallback=False,
                                    geoip=bool(geoip),
                                    humanize=humanize == "engine",
                                    cloud=False, docker=False)

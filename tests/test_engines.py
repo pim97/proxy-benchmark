@@ -402,6 +402,7 @@ class TestClearcoteMeasuresTheOpenBuild:
         module = types.ModuleType("clearcote")
         module.resolve_license_key = lambda: key
         monkeypatch.setitem(sys.modules, "clearcote", module)
+        monkeypatch.delenv("CLEARCOTE_OFFLINE_KEY", raising=False)
         engine = engines.REGISTRY["clearcote"]
         monkeypatch.setattr(engine, "_installed",
                             staticmethod(lambda: "/opt/clearcote/chrome"))
@@ -416,11 +417,54 @@ class TestClearcoteMeasuresTheOpenBuild:
     def test_without_a_key_it_runs(self, monkeypatch):
         assert self._fake(monkeypatch, None).check() is None
 
-    def test_alignment_is_always_passed(self):
+    def test_an_offline_key_makes_it_unavailable(self, monkeypatch):
+        engine = self._fake(monkeypatch, None)
+        monkeypatch.setenv("CLEARCOTE_OFFLINE_KEY", "some-offline-key")
+        message = engine.check()
+        assert "offline key" in message
+        assert "some-offline-key" not in message, "the key must not reach a log"
+
+    def _launched_with(self, monkeypatch, **options):
+        """The arguments `open` hands the package, and the order of its steps."""
+        import sys
+
+        from nmbench import proxy
+
+        engine = self._fake(monkeypatch, None)
+        steps = []
+        seen = {}
+
+        def launch(**kwargs):
+            steps.append("launch")
+            seen.update(kwargs)
+            raise RuntimeError("stop before a browser")
+
+        monkeypatch.setattr(sys.modules["clearcote"], "launch", launch,
+                            raising=False)
+        monkeypatch.setattr(engine, "_prepare_geo",
+                            classmethod(lambda cls: steps.append("geo")))
+        monkeypatch.setattr(proxy, "proxy_dict", lambda **kwargs: None)
+        with pytest.raises(RuntimeError, match="stop before a browser"):
+            with engine().open(provider=object(), **options):
+                pass
+        return seen, steps
+
+    def test_alignment_is_always_passed(self, monkeypatch):
         """The package aligns unless told not to, so an omitted argument would
         align every row while the row said otherwise."""
-        source = inspect.getsource(engines.REGISTRY["clearcote"].open)
-        assert "geoip=bool(geoip)" in source
+        assert self._launched_with(monkeypatch)[0]["geoip"] is False
+        assert self._launched_with(monkeypatch, geoip=None)[0]["geoip"] is False
+        assert self._launched_with(monkeypatch, geoip=True)[0]["geoip"] is True
+
+    def test_it_launches_the_file_that_was_checked(self, monkeypatch):
+        seen, _ = self._launched_with(monkeypatch)
+        assert seen["executable_path"] == "/opt/clearcote/chrome"
+        assert seen["license_fallback"] is False
+
+    def test_the_location_database_comes_before_an_aligned_launch(
+            self, monkeypatch):
+        assert self._launched_with(monkeypatch, geoip=True)[1] == ["geo", "launch"]
+        assert self._launched_with(monkeypatch)[1] == ["launch"]
 
 
 class TestRawCdpCannotOutwaitTheRun:
