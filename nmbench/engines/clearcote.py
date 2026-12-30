@@ -82,8 +82,11 @@ class ClearcoteEngine:
         return None
 
     @classmethod
-    def _prepare_geo(cls) -> None:
+    def _prepare_geo(cls, proxy_cfg) -> None:
         """Fetch the location database, once per process and on a longer budget.
+
+        The lookup goes through the session's proxy, as the launch's own does,
+        so the host's address is not sent to an address service.
 
         A lookup that fails is left to `launch`, which raises for that session
         only. It is not EngineUnavailable, which would drop the engine for the
@@ -91,9 +94,9 @@ class ClearcoteEngine:
         """
         if cls._geo_prepared:
             return
-        cls._geo_prepared = True
         from clearcote.geoip import resolve_geo
-        resolve_geo(quiet=True, timeout=GEO_DATABASE_WAIT_S)
+        cls._geo_prepared = bool(resolve_geo(
+            proxy_cfg, quiet=True, timeout=GEO_DATABASE_WAIT_S))
 
     @classmethod
     def check(cls) -> str:
@@ -154,7 +157,7 @@ class ClearcoteEngine:
         # would drive one path.
         humanize = _humanize_mode(humanize)
         if geoip:
-            self._prepare_geo()
+            self._prepare_geo(proxy_cfg)
         context = clearcote.launch(headless=headless, proxy=proxy_cfg,
                                    executable_path=self._installed(),
                                    license_fallback=False,

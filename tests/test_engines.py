@@ -442,7 +442,8 @@ class TestClearcoteMeasuresTheOpenBuild:
         monkeypatch.setattr(sys.modules["clearcote"], "launch", launch,
                             raising=False)
         monkeypatch.setattr(engine, "_prepare_geo",
-                            classmethod(lambda cls: steps.append("geo")))
+                            classmethod(lambda cls, proxy_cfg:
+                                        steps.append("geo")))
         monkeypatch.setattr(proxy, "proxy_dict", lambda **kwargs: None)
         with pytest.raises(RuntimeError, match="stop before a browser"):
             with engine().open(provider=object(), **options):
@@ -465,6 +466,28 @@ class TestClearcoteMeasuresTheOpenBuild:
             self, monkeypatch):
         assert self._launched_with(monkeypatch, geoip=True)[1] == ["geo", "launch"]
         assert self._launched_with(monkeypatch)[1] == ["launch"]
+
+    def test_the_location_lookup_uses_the_session_proxy(self, monkeypatch):
+        """And a lookup that failed is tried again by the next session."""
+        import sys
+        import types
+
+        engine = self._fake(monkeypatch, None)
+        monkeypatch.setattr(engine, "_geo_prepared", False)
+        answers = [None, {"timezone": "Europe/Paris"}]
+        asked = []
+
+        def resolve_geo(proxy=None, **kwargs):
+            asked.append(proxy)
+            return answers.pop(0)
+
+        module = types.ModuleType("clearcote.geoip")
+        module.resolve_geo = resolve_geo
+        monkeypatch.setitem(sys.modules, "clearcote.geoip", module)
+        proxy_cfg = {"server": "http://gateway.example:8080"}
+        for _ in range(3):
+            engine._prepare_geo(proxy_cfg)
+        assert asked == [proxy_cfg, proxy_cfg]
 
 
 class TestRawCdpCannotOutwaitTheRun:
